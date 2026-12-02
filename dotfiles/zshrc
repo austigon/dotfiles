@@ -1,0 +1,218 @@
+# ~/.zshrc
+
+# ---------------------------------------------------------------------------
+# Environment
+# ---------------------------------------------------------------------------
+export EDITOR=vim
+export VISUAL=vim
+export PAGER=less
+export LESS='-R -F -i -M'          # colors, quit if one screen, smart-case search
+typeset -U path                     # dedupe PATH entries
+path=(~/.local/bin ~/bin $path)
+
+# ---------------------------------------------------------------------------
+# History
+# ---------------------------------------------------------------------------
+HISTFILE=~/.histfile
+HISTSIZE=50000
+SAVEHIST=50000
+setopt EXTENDED_HISTORY             # record timestamps
+setopt SHARE_HISTORY                # share history across sessions
+setopt HIST_IGNORE_ALL_DUPS         # drop older duplicates
+setopt HIST_IGNORE_SPACE            # " cmd" isn't saved (handy for secrets)
+setopt HIST_REDUCE_BLANKS
+setopt HIST_VERIFY                  # show !! expansion before running
+
+# ---------------------------------------------------------------------------
+# General options
+# ---------------------------------------------------------------------------
+setopt AUTO_CD                      # type a dir name to cd into it
+setopt AUTO_PUSHD PUSHD_IGNORE_DUPS PUSHD_SILENT   # cd history: `cd -<TAB>`
+setopt EXTENDED_GLOB                # ** , ^, etc.
+setopt INTERACTIVE_COMMENTS         # allow # comments at the prompt
+setopt NO_BEEP
+setopt CORRECT                      # offer to fix mistyped commands
+
+# ---------------------------------------------------------------------------
+# Completion
+# ---------------------------------------------------------------------------
+autoload -Uz compinit
+compinit -d ~/.cache/zcompdump
+zmodload zsh/complist
+zstyle ':completion:*' menu select                         # arrow-key menu
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'     # case-insensitive
+zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*:descriptions' format '%F{yellow}-- %d --%f'
+zstyle ':completion:*' use-cache on
+zstyle ':completion:*' cache-path ~/.cache/zsh
+
+# ---------------------------------------------------------------------------
+# Key bindings (vi mode)
+# ---------------------------------------------------------------------------
+bindkey -v
+export KEYTIMEOUT=1                 # fast Esc into normal mode
+
+# Prefix-based history search with arrows: type "git" then Up
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+bindkey '^[[A' up-line-or-beginning-search
+bindkey '^[[B' down-line-or-beginning-search
+bindkey -M vicmd 'k' up-line-or-beginning-search
+bindkey -M vicmd 'j' down-line-or-beginning-search
+
+# Keep a few emacs conveniences in insert mode
+bindkey '^R' history-incremental-search-backward
+bindkey '^A' beginning-of-line
+bindkey '^E' end-of-line
+bindkey '^W' backward-kill-word
+bindkey '^?' backward-delete-char   # backspace past insert point
+bindkey '^[[3~' delete-char         # Delete key
+bindkey '^[[H' beginning-of-line    # Home
+bindkey '^[[F' end-of-line          # End
+
+# Edit the current command in $EDITOR: Esc then v
+autoload -Uz edit-command-line
+zle -N edit-command-line
+bindkey -M vicmd 'v' edit-command-line
+
+# Shift-Tab in completion menu goes backwards
+bindkey -M menuselect '^[[Z' reverse-menu-complete
+
+# Cursor shape: beam in insert mode, block in normal mode
+function zle-keymap-select zle-line-init {
+  if [[ $KEYMAP == vicmd ]]; then print -n '\e[2 q'; else print -n '\e[6 q'; fi
+}
+zle -N zle-keymap-select
+zle -N zle-line-init
+
+# ---------------------------------------------------------------------------
+# Prompt  (user@host ~/dir (git-branch*) ❯ ; red ❯ on error)
+# ---------------------------------------------------------------------------
+autoload -Uz vcs_info
+zstyle ':vcs_info:*' enable git
+zstyle ':vcs_info:*' check-for-changes true
+zstyle ':vcs_info:*' unstagedstr '*'
+zstyle ':vcs_info:*' stagedstr '+'
+zstyle ':vcs_info:git:*' formats ' %F{magenta}(%b%u%c)%f'
+zstyle ':vcs_info:git:*' actionformats ' %F{magenta}(%b|%a%u%c)%f'
+precmd() { vcs_info }
+setopt PROMPT_SUBST
+PROMPT='%F{green}%n@%m%f %F{blue}%~%f${vcs_info_msg_0_} %(?.%F{cyan}.%F{red})❯%f '
+RPROMPT='%(?..%F{red}[%?]%f)'       # show exit code on failure
+
+# ---------------------------------------------------------------------------
+# Aliases
+# ---------------------------------------------------------------------------
+alias ls='ls --color=auto --group-directories-first'
+alias ll='ls -lh'
+alias la='ls -lAh'
+alias grep='grep --color=auto'
+alias diff='diff --color=auto'
+alias ..='cd ..'
+alias ...='cd ../..'
+alias d='dirs -v'                   # list dir stack; jump with cd -N
+alias cp='cp -i'
+alias mv='mv -i'
+alias rm='rm -I'
+alias mkdir='mkdir -p'
+alias df='df -h'
+alias du='du -h'
+alias free='free -h'
+alias reload='source ~/.zshrc'
+alias cheat='less ~/.cheat_sheet'
+
+# git
+alias g='git'
+alias gs='git status -sb'
+alias ga='git add'
+alias gc='git commit'
+alias gd='git diff'
+alias gl='git log --oneline --graph --decorate -20'
+alias gp='git push'
+
+# bat as a pager for man pages
+if (( $+commands[bat] )); then
+  export MANPAGER="sh -c 'col -bx | bat -l man -p'"
+  export MANROFFOPT='-c'
+fi
+
+# ---------------------------------------------------------------------------
+# Functions
+# ---------------------------------------------------------------------------
+mkcd() { mkdir -p -- "$1" && cd -- "$1" }
+
+# extract any common archive
+extract() {
+  [[ -f $1 ]] || { echo "extract: '$1' is not a file"; return 1 }
+  case $1 in
+    *.tar.bz2|*.tbz2) tar xjf "$1" ;;
+    *.tar.gz|*.tgz)   tar xzf "$1" ;;
+    *.tar.xz)         tar xJf "$1" ;;
+    *.tar.zst)        tar --zstd -xf "$1" ;;
+    *.tar)            tar xf "$1" ;;
+    *.bz2)            bunzip2 "$1" ;;
+    *.gz)             gunzip "$1" ;;
+    *.xz)             unxz "$1" ;;
+    *.zip)            unzip "$1" ;;
+    *.7z)             7z x "$1" ;;
+    *.rar)            unrar x "$1" ;;
+    *) echo "extract: don't know how to extract '$1'"; return 1 ;;
+  esac
+}
+
+# music album|song <search words> — search YouTube Music, pick a result, download
+# to homeserver's Navidrome folder. Tries the LAN, then Tailscale (ssh exits 255 if unreachable).
+music() {
+  local host rc
+  for host in 192.168.0.95 100.100.239.24; do
+    ssh -t -o ConnectTimeout=4 "austigon@$host" "docker/music-dl/music ${(j: :)${(q)@}}"
+    rc=$?
+    (( rc != 255 )) && return $rc
+  done
+  echo "music: can't reach homeserver over LAN or Tailscale" >&2
+  return 1
+}
+
+# ---------------------------------------------------------------------------
+# Optional plugins (loaded only if installed)
+#   sudo dnf install zsh-autosuggestions zsh-syntax-highlighting fzf zoxide
+# ---------------------------------------------------------------------------
+[[ -r /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]] && {
+  source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+  bindkey '^ ' autosuggest-accept   # Ctrl-Space accepts suggestion
+}
+(( $+commands[fzf] )) && source <(fzf --zsh 2>/dev/null)        # Ctrl-R, Ctrl-T, Alt-C
+(( $+commands[zoxide] )) && eval "$(zoxide init zsh)"           # `z partial-dir`
+
+# Machine-local overrides
+[[ -r ~/.zshrc.local ]] && source ~/.zshrc.local
+
+# Syntax highlighting must be sourced last
+[[ -r /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]] && \
+  source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+
+# pdf <file.md> [more.md ...] — convert markdown to PDF next to the source file
+pdf() {
+  if (( $# == 0 )); then
+    echo "usage: pdf <file.md> [more.md ...]" >&2; return 1
+  fi
+  if ! command -v pandoc >/dev/null; then
+    echo "pdf: pandoc not installed (sudo dnf install pandoc texlive-scheme-medium texlive-fvextra)" >&2; return 1
+  fi
+  local f out rc=0
+  for f in "$@"; do
+    if [[ ! -f $f ]]; then echo "pdf: no such file: $f" >&2; rc=1; continue; fi
+    out="${f:r}.pdf"
+    pandoc "$f" -f markdown-implicit_figures -o "$out" \
+      --resource-path="${f:h}" \
+      -V geometry:margin=1in \
+      -V 'header-includes=\usepackage{fvextra}\DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}' \
+      && echo "wrote $out" || rc=1
+  done
+  return $rc
+}
+
+# opencode
+export PATH=/home/austigon/.opencode/bin:$PATH

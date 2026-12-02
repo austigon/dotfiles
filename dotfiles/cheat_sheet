@@ -1,0 +1,56 @@
+ZSH CHEAT SHEET                                          (from ~/.zshrc)
+=========================================================================
+
+LINE EDITING (vi mode — starts in insert mode, cursor: beam=insert, block=normal)
+  Esc               normal mode (w b e 0 $ dw cw x u … all work)
+  Esc v             edit current command in vim; :wq runs it
+  Ctrl-A / Ctrl-E   start / end of line
+  Ctrl-W            delete previous word
+  Ctrl-Space  (→)   accept grey autosuggestion
+
+HISTORY
+  Up / Down         search history by what you've typed (also k / j in normal)
+  Ctrl-R            fuzzy history search (fzf)
+  !! / !$           last command / last arg — expanded first, Enter to run
+   cmd              leading space = not saved to history (secrets)
+
+FUZZY / JUMPING
+  Ctrl-T            fuzzy-pick a file, insert its path
+  Alt-C             fuzzy-pick a directory, cd into it
+  z foo             jump to most-used dir matching "foo" (zoxide)
+  dirname           just type a dir name to cd into it
+  cd -<Tab>         pick from recent dirs     d   list dir stack;  cd -N  jump
+  .. / ...          up one / two levels
+
+COMPLETION
+  Tab Tab           menu; arrows to move, Shift-Tab back. Case-insensitive.
+
+GLOBS (extended_glob)
+  **/*.py           recursive          ^*.txt   everything except .txt
+  *(.)  *(/)        files only / dirs only          *(om[1])  newest file
+
+PROMPT
+  (main*+)          git branch; * unstaged, + staged
+  red ❯  [1]        last command failed, with its exit code
+
+ALIASES
+  ll  la            long list / incl. hidden (human sizes)
+  cp mv             ask before overwrite     rm   asks once if >3 files or -r
+  mkdir             always -p                df du free   human-readable
+  reload            re-source ~/.zshrc       cheat   show this sheet
+  g  gs  ga  gc  gd  gp     git / status -sb / add / commit / diff / push
+  gl                last 20 commits as graph
+
+FUNCTIONS
+  mkcd dir          mkdir + cd
+  extract file      unpack any archive (tar.*, zip, 7z, gz, xz, bz2, rar)
+  pdf file.md ...   markdown -> PDF next to the source (pandoc + LaTeX, images inline)
+  music album words search YouTube Music, pick one, download to homeserver's Navidrome
+  music song words  same for one song (-y top result, -n N results, --min-abr KBPS)
+  music update      rebuild with the newest yt-dlp (do this if downloads start failing)
+
+MISC
+  btop              system monitor: CPU, memory, disks, network, processes (q quits)
+  # comment        comments allowed at the prompt
+  man foo           colored via bat
+  ~/.zshrc.local    machine-local settings, loaded if it exists

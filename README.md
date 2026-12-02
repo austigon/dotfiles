@@ -1,0 +1,154 @@
+# Setup info: Fedora 44 laptop (GNOME on Wayland)
+
+Snapshot taken 2026-11-02. This folder contains everything needed to rebuild this machine's setup.
+
+```
+setup_info/
+├── README.md            this file
+├── install.sh           one-shot installer (safe to re-run)
+├── server/
+│   └── install-music-dl.sh  portable installer for the `music` command (run on a server)
+└── dotfiles/            copies of config files (restored by install.sh)
+    ├── zshrc            -> ~/.zshrc
+    ├── vimrc            -> ~/.vimrc
+    ├── tmux.conf        -> ~/.tmux.conf
+    ├── gitconfig        -> ~/.gitconfig
+    ├── cheat_sheet      -> ~/.cheat_sheet   (shown by the `cheat` alias)
+    ├── alacritty.toml   -> ~/.config/alacritty/alacritty.toml
+    └── keyd-default.conf  -> /etc/keyd/default.conf
+```
+
+## Usage
+
+```sh
+cd ~/Documents/setup_info
+./install.sh
+```
+
+Run the script as your normal user. It asks for your sudo password once.
+When the script replaces an existing config file that's different, it keeps the old one as `<file>.pre-setup`.
+
+> These files are **copies**. They don't update themselves. After you change a config, refresh the copy:
+> `command cp -pf ~/.zshrc ~/Documents/setup_info/dotfiles/zshrc` (do the same for the others).
+
+### Syncing to GitHub
+
+This folder is a git repo that pushes to `git@github.com:austigon/dotfiles.git` (branch `main`).
+After refreshing the copies, commit and push:
+
+```sh
+cd ~/Documents/setup_info
+git add -A && git commit -m "Update dotfiles" && git push
+```
+
+On a new machine, clone it first, then run the installer:
+
+```sh
+git clone git@github.com:austigon/dotfiles.git ~/Documents/setup_info
+cd ~/Documents/setup_info && ./install.sh
+```
+
+---
+
+## What gets installed
+
+### Repositories
+| Repo | Why |
+|---|---|
+| RPM Fusion free + nonfree | ffmpeg, codecs, Intel media driver, unrar, Steam |
+| COPR `alternateved/keyd` | keyd (not in the Fedora repos) |
+| Flathub | browsers, VSCodium, Pinta, Remmina |
+
+### Shell (zsh)
+| Package | Used for |
+|---|---|
+| `zsh` | login shell (the script sets it as the default) |
+| `zsh-autosuggestions` | grey history suggestions; Ctrl-Space accepts |
+| `zsh-syntax-highlighting` | colors the command line as you type |
+| `fzf` | Ctrl-R history search, Ctrl-T file picker, Alt-C cd picker |
+| `zoxide` | `z foo` jumps to frequently used directories |
+| `bat` | colored `man` pages (the `MANPAGER` setting) |
+| `tldr` | short example-based man pages |
+| `unzip`, `p7zip`, `p7zip-plugins`, `unrar` | backends for the `extract` function (7z/rar support was missing before this) |
+
+The full set of keybindings, aliases, and functions is in `dotfiles/cheat_sheet`. Type `cheat` to view it.
+
+### Editor and terminal
+| Package | Notes |
+|---|---|
+| `vim-enhanced` | `vimrc` sends the clipboard through `wl-copy`/`wl-paste`, because Fedora's vim is built without +clipboard |
+| `wl-clipboard`, `xclip` | clipboard tools for Wayland and X11 |
+| `tmux` | prefix changed to **Ctrl-A** |
+| `alacritty` | Catppuccin Mocha theme, borderless, IoskeleyMono Nerd Font, 92% opacity |
+
+### System tools
+| Package | Notes |
+|---|---|
+| `btop`, `htop` | system monitors |
+| `powertop` | battery/power tuning |
+| `keyd` | **Caps Lock: tap = Esc, hold = Ctrl** (`/etc/keyd/default.conf`) |
+| `intel-media-driver`, `libva-utils` | hardware video decoding |
+| ffmpeg (swapped from `ffmpeg-free`) + `multimedia` group | full codec support |
+
+### Development
+| Tool | Installed via | Notes |
+|---|---|---|
+| Rust (stable) + clippy, rustfmt | rustup (`~/.cargo`) | `.bashrc`/`.profile` source `~/.cargo/env` |
+| `gcc`, `gcc-c++`, `cmake` | dnf | |
+| `python3`, `uv` | dnf | |
+| `sqlite` | dnf | |
+| Docker (`moby-engine`, `docker-buildx`) | dnf | `docker.socket` is enabled, so the daemon starts when first used. Your user is in the `docker` group |
+| Claude Code | official installer → `~/.local/bin/claude` | |
+| `git` | dnf | `gitconfig`: name `austigon`, email `austigon@pdx.edu` |
+
+### Documents (Markdown → PDF)
+| Package | Notes |
+|---|---|
+| `pandoc` | converts Markdown to LaTeX (on Fedora this is the `pandoc-cli` package) |
+| `texlive-scheme-medium` | LaTeX engine (`pdflatex`) plus common packages, which pandoc uses to typeset the PDF |
+| `texlive-fvextra` | wraps long lines in code blocks instead of letting them run off the page |
+
+The `pdf` function in `zshrc` does the conversion: `pdf notes.md` writes `notes.pdf` next to the source. You can give it several files (`pdf *.md`). Images are found relative to the `.md` file and placed inline, with no floating "Figure N" captions. Margins are 1in, and this overrides any `geometry:` setting in a file's YAML header.
+
+### Music downloads (`music` function)
+The `music` function in `zshrc` runs a downloader on homeserver over SSH, trying the LAN (`192.168.0.95`) and then Tailscale (`100.100.239.24`). It needs SSH key access to the server and nothing else installed on the laptop.
+
+- `music album Faith George Michael` or `music song Careless Whisper` searches YouTube Music, lists matches, and downloads the one you pick to `/srv/share/music/Artist/Album/`, which Navidrome picks up on its own. Run the same command again to retry only the failed tracks.
+- Options: `-y` takes the top result, `-n N` shows N results, `--min-abr KBPS` sets the minimum audio bitrate (default 120).
+- `music update` rebuilds the image with the newest yt-dlp. Do this if downloads start failing.
+- Files stay in YouTube's original format (usually Opus at about 130 kbps, not lossless).
+
+The tool lives on the server, not on this laptop: `~/docker/music-dl/` (`Dockerfile`, `docker-compose.yml`, `music`, `music.py`). It uses yt-dlp, ytmusicapi, mutagen, deno and ffmpeg inside the image, and only runs when called.
+
+To install it on a server, copy `server/install-music-dl.sh` there and run it as the user who owns the music (`--check` first to preview). It needs Docker with the Compose plugin, finds the music folder from the Navidrome container (or takes `--music-dir`), and adds a `music` command on the server. The `music` function in `zshrc` has this server's addresses hardcoded, so change them if the tool moves to another one.
+
+### Desktop apps
+| App | Source |
+|---|---|
+| Steam | dnf (RPM Fusion) |
+| Calibre | dnf |
+| GNOME Tweaks, Extensions app | dnf |
+| Zen Browser | Flatpak `app.zen_browser.zen` |
+| Google Chrome | Flatpak `com.google.Chrome` |
+| VSCodium | Flatpak `com.vscodium.codium` |
+| Pinta (image editor) | Flatpak `com.github.PintaProject.Pinta` |
+| Remmina (remote desktop) | Flatpak `org.remmina.Remmina` |
+
+---
+
+## Manual steps (not automated)
+
+1. **GNOME extensions.** Install these from https://extensions.gnome.org or the Extensions app:
+   - Blur my Shell (`blur-my-shell@aunetx`)
+   - ddterm (drop-down terminal) (`ddterm@amezin.github.com`)
+   - Tiling Assistant (`tiling-assistant@leleat-on-github`)
+   - Just Perfection (`just-perfection-desktop@just-perfection`)
+   - User Themes (`user-theme@gnome-shell-extensions.gcampax.github.com`)
+
+   Shell theme zips are in `~/.themes`: `Solarized-Dark-Cyan-GS-3.36_2.1.7.zip` and `Transparent-shell-theme-4.8.zip`. The system uses the dark color scheme (`prefer-dark`).
+2. **Log out and back in** so the zsh shell and docker group take effect.
+
+## Notes
+- **Hostname** is set to `fedora` (`hostnamectl set-hostname fedora`). With no static hostname, Fedora uses a random one like `fa9d125cb961`, and that shows up in the prompt (`%n@%m`).
+- `~/.zshrc.local` is loaded if it exists. Put settings that only apply to one machine there.
+- On a new machine, the script doesn't touch `~/.vim/undo` history, `~/.histfile`, or anything in `~/Documents`.
