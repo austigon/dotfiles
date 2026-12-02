@@ -214,5 +214,37 @@ pdf() {
   return $rc
 }
 
+# dotsync ["message"] — copy live dotfiles into ~/Documents/setup_info, show the
+# diff, then commit + push to GitHub after a y/N prompt. Keep the file list in step
+# with the `place` lines in install.sh.
+dotsync() {
+  local repo=~/Documents/setup_info name src
+  local -A map=(
+    zshrc             ~/.zshrc
+    vimrc             ~/.vimrc
+    tmux.conf         ~/.tmux.conf
+    gitconfig         ~/.gitconfig
+    cheat_sheet       ~/.cheat_sheet
+    alacritty.toml    ~/.config/alacritty/alacritty.toml
+    keyd-default.conf /etc/keyd/default.conf
+  )
+  for name src in ${(kv)map}; do
+    if [[ -r $src ]]; then command cp -pf -- "$src" "$repo/dotfiles/$name"
+    else echo "dotsync: skipping unreadable $src" >&2; fi
+  done
+  git -C "$repo" add -A || return
+  if git -C "$repo" diff --cached --quiet; then
+    echo "dotsync: nothing changed"
+    git -C "$repo" status -sb | head -1   # still shows [ahead N] if a push is pending
+    return 0
+  fi
+  git -C "$repo" diff --cached --stat
+  if ! read -q "?Commit and push? [y/N] "; then
+    echo; git -C "$repo" reset -q; echo "dotsync: aborted (files copied, nothing committed)"; return 1
+  fi
+  echo
+  git -C "$repo" commit -q -m "${1:-dotsync $(date +%F)}" && git -C "$repo" push
+}
+
 # opencode
 export PATH=/home/austigon/.opencode/bin:$PATH

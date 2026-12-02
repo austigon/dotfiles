@@ -34,7 +34,18 @@ When the script replaces an existing config file that's different, it keeps the 
 ### Syncing to GitHub
 
 This folder is a git repo that pushes to `git@github.com:austigon/dotfiles.git` (branch `main`).
-After refreshing the copies, commit and push:
+The `dotsync` function in `zshrc` does the whole sync in one step:
+
+```sh
+dotsync                       # commit message defaults to "dotsync YYYY-MM-DD"
+dotsync "add tmux mouse mode" # or give your own
+```
+
+It copies each live config into `dotfiles/`, stages everything in the folder, and shows a `git diff --stat`. Then it asks `Commit and push? [y/N]`. If you answer no, it unstages the files and commits nothing. If nothing changed, it says so and shows whether an earlier commit still needs pushing. Check the diff before you say yes, because anything pushed (a stray token in `.zshrc`, for example) stays in the git history.
+
+Its file list is separate from the `place` lines in `install.sh`. When you start tracking a new dotfile, add it to both.
+
+Doing it by hand:
 
 ```sh
 cd ~/Documents/setup_info
