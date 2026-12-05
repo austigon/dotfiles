@@ -48,7 +48,8 @@ FUNCTIONS
   music album words search YouTube Music, pick one, download to homeserver's Navidrome
   music song words  same for one song (-y top result, -n N results, --min-abr KBPS)
   music update      rebuild with the newest yt-dlp (do this if downloads start failing)
-  ipodsync [-n]     copy new homeserver music to the plugged-in Rockbox iPod's /Music (-n dry run)
+  ipodsync [-n]     sync homeserver music to the Rockbox iPod, Opus/M4A -> MP3 (-n dry run)
+  ipodsync --delete same, and remove iPod /Music files no longer on the server
   dotsync ["msg"]   copy dotfiles to ~/Documents/setup_info, show diff, commit + push (asks y/N)
 
 MISC

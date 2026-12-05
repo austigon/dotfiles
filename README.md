@@ -134,7 +134,13 @@ The tool lives on the server, not on this laptop: `~/docker/music-dl/` (`Dockerf
 To install it on a server, copy `server/install-music-dl.sh` there and run it as the user who owns the music (`--check` first to preview). It needs Docker with the Compose plugin, finds the music folder from the Navidrome container (or takes `--music-dir`), and adds a `music` command on the server. The `music` function in `zshrc` has this server's addresses hardcoded, so change them if the tool moves to another one.
 
 ### iPod sync (`ipodsync` function)
-The iPod (4th gen, flash-modded, FAT32) runs Rockbox, which plays Opus/FLAC straight from folders, so no iTunes-style database tool (libgpod, gtkpod, Rhythmbox) is needed. `ipodsync` finds the mounted iPod under `/run/media/$USER` by its `.rockbox` folder and rsyncs `homeserver:/srv/share/music/` into `/Music` on it over SSH (LAN, then Tailscale, same addresses as `music`). It only adds or updates files; extra arguments go to rsync, e.g. `ipodsync -n` for a dry run or `ipodsync --delete` to mirror the server. `--modify-window=1` handles FAT's 2-second timestamps. Afterwards, eject and run **Settings → General Settings → Database → Update Now** on the iPod (or turn on Auto Update there). Older music loaded by iTunes stays in `iPod_Control/Music`.
+The iPod (4th gen, flash-modded, FAT32) runs Rockbox, which plays files straight from folders, so no iTunes-style database tool (libgpod, gtkpod, Rhythmbox) is needed. `ipodsync` finds the mounted iPod under `/run/media/$USER` by its `.rockbox` folder, reaches homeserver over SSH (LAN, then Tailscale, same addresses as `music`), mirrors `/srv/share/music/` into `~/.cache/ipodsync/music` with rsync, then copies it to `/Music` on the iPod:
+- Opus, M4A, OGG and WebM are converted to MP3 with ffmpeg (LAME `-V2`, about 190 kbps, tags kept). The 4G's CPU can't decode Opus smoothly (playback lags, seeking stalls). MP3, FLAC and cover images are copied as they are.
+- Only new or changed files are processed. FAT keeps timestamps to 2 seconds, so differences of up to 2 seconds are ignored.
+- `ipodsync -n` lists what would change. `ipodsync --delete` also removes files in the iPod's `/Music` that are no longer on the server (compared case-insensitively, since FAT merges folders like `KLANGSTEIN` and `Klangstein`). The original iTunes-loaded music in `iPod_Control/Music` is never touched.
+- It needs `ffmpeg` with libmp3lame (the RPM Fusion build that install.sh installs).
+
+Afterwards, eject and run **Settings → General Settings → Database → Update Now** on the iPod (or turn on Auto Update there). Playlists are `.m3u8` files in `/Playlists` on the iPod (Main Menu → Playlists), with one absolute path per line, such as `/Music/Artist/Album/01 - Title.mp3`. If Rockbox's own USB mode hangs when plugged in, reset (Menu + Select) and hold Select + Play at the Apple logo to use disk mode instead.
 
 ### Desktop apps
 | App | Source |

@@ -175,11 +175,26 @@ music() {
   return 1
 }
 
-# ipodsync [rsync opts] — copy new/changed music from homeserver's /srv/share/music
-# to /Music on the plugged-in Rockbox iPod (found by its .rockbox folder). Never deletes;
-# extra args go to rsync (e.g. -n for a dry run, --delete to mirror).
+# ipodsync [-n] [--delete] — mirror homeserver's /srv/share/music to ~/.cache/ipodsync,
+# then copy it to /Music on the plugged-in Rockbox iPod (found by its .rockbox folder).
+# Opus/M4A/OGG/WebM become MP3 (LAME -V2: the 4G is too slow to decode Opus smoothly);
+# MP3, FLAC and cover images are copied as-is. Only new or changed files are processed.
+# -n: list what would change on the iPod. --delete: also remove iPod /Music files that
+# are no longer on the server (the original iPod_Control music is never touched).
 ipodsync() {
-  local ipod host d
+  emulate -L zsh -o extended_glob
+  zmodload -F zsh/stat b:zstat
+  local dry= del= ipod host d src dst rel
+  local cache=${XDG_CACHE_HOME:-$HOME/.cache}/ipodsync/music
+  local -a pairs stale
+  local -A want
+  for d in "$@"; do
+    case $d in
+      -n) dry=1 ;;
+      --delete) del=1 ;;
+      *) echo "usage: ipodsync [-n] [--delete]" >&2; return 2 ;;
+    esac
+  done
   for d in /run/media/$USER/*(N/); do
     [[ -d $d/.rockbox ]] && { ipod=$d; break }
   done
@@ -189,9 +204,59 @@ ipodsync() {
     host=
   done
   [[ -n $host ]] || { echo "ipodsync: can't reach homeserver over LAN or Tailscale" >&2; return 1 }
-  echo "Syncing austigon@$host:/srv/share/music -> $ipod/Music"
-  rsync -rt --modify-window=1 --info=progress2,stats1 "$@" \
-    "austigon@$host:/srv/share/music/" "$ipod/Music/" || return
+
+  echo "Mirroring austigon@$host:/srv/share/music -> $cache"
+  mkdir -p $cache
+  rsync -rt --delete --info=progress2,stats0 "austigon@$host:/srv/share/music/" "$cache/" || return
+  local -a probe=($cache/**/*.(#i)(opus|ogg|oga|m4a|aac|webm|mp3|flac)(.N[1]))
+  (( $#probe )) || { echo "ipodsync: no music in $cache, stopping" >&2; return 1 }
+
+  for src in $cache/**/*(.N); do
+    rel=${src#$cache/}
+    case ${src:e:l} in
+      opus|ogg|oga|m4a|aac|webm) dst=$ipod/Music/${rel:r}.mp3 ;;
+      mp3|flac|jpg|jpeg|png|bmp) dst=$ipod/Music/$rel ;;
+      *) continue ;;
+    esac
+    want[${dst:l}]=1   # FAT is case-insensitive
+    # FAT keeps mtimes to 2 s, so allow that much difference
+    [[ -e $dst ]] && (( $(zstat +mtime -- $src) - $(zstat +mtime -- $dst) <= 2 )) && continue
+    pairs+=($src $dst)
+  done
+  if [[ -n $del ]]; then
+    for d in $ipod/Music/**/*(.N); do
+      (( ${+want[${d:l}]} )) || stale+=($d)
+    done
+  fi
+
+  if [[ -n $dry ]]; then
+    for src dst in $pairs; do
+      [[ ${src:e} == ${dst:e} ]] && print -r -- "copy    ${dst#$ipod/}" || print -r -- "convert ${dst#$ipod/}"
+    done
+    for d in $stale; do print -r -- "delete  ${d#$ipod/}"; done
+    echo "(dry run: $(( $#pairs / 2 )) to copy/convert, $#stale to delete)"
+    return
+  fi
+
+  if (( $#pairs )); then
+    echo "Copying/converting $(( $#pairs / 2 )) files to $ipod/Music"
+    print -rN -- $pairs | xargs -0 -n2 -P"$(nproc)" sh -c '
+      src=$1 dst=$2 tmp="${2%.*}.part"
+      mkdir -p "$(dirname "$dst")" || exit 1
+      if [ "${src##*.}" = "${dst##*.}" ]; then
+        cp --preserve=timestamps "$src" "$tmp"
+      else
+        ffmpeg -nostdin -v error -y -i "$src" -map 0:a:0 -map_metadata 0 -map_metadata 0:s:a:0 \
+          -c:a libmp3lame -q:a 2 -id3v2_version 3 -f mp3 "$tmp" && touch -r "$src" "$tmp"
+      fi && mv -f "$tmp" "$dst" && echo "  ${dst##*/Music/}" && exit 0
+      rm -f "$tmp"; echo "ipodsync: failed: $src" >&2; exit 1' _ ||
+      echo "ipodsync: some files failed (listed above); run it again to retry" >&2
+  fi
+  if (( $#stale )); then
+    echo "Deleting $#stale files no longer on the server"
+    command rm -f -- $stale
+    for d in $ipod/Music/**/*(/Nod); do rmdir -- $d 2>/dev/null; done
+  fi
   sync && echo "Done. Eject: udisksctl unmount -b ${$(findmnt -no SOURCE "$ipod")} (then Database > Update Now on the iPod)"
 }
 
