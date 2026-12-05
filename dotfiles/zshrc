@@ -175,6 +175,26 @@ music() {
   return 1
 }
 
+# ipodsync [rsync opts] — copy new/changed music from homeserver's /srv/share/music
+# to /Music on the plugged-in Rockbox iPod (found by its .rockbox folder). Never deletes;
+# extra args go to rsync (e.g. -n for a dry run, --delete to mirror).
+ipodsync() {
+  local ipod host d
+  for d in /run/media/$USER/*(N/); do
+    [[ -d $d/.rockbox ]] && { ipod=$d; break }
+  done
+  [[ -n $ipod ]] || { echo "ipodsync: no mounted Rockbox iPod found" >&2; return 1 }
+  for host in 192.168.0.95 100.100.239.24; do
+    ssh -o ConnectTimeout=4 -o BatchMode=yes "austigon@$host" true 2>/dev/null && break
+    host=
+  done
+  [[ -n $host ]] || { echo "ipodsync: can't reach homeserver over LAN or Tailscale" >&2; return 1 }
+  echo "Syncing austigon@$host:/srv/share/music -> $ipod/Music"
+  rsync -rt --modify-window=1 --info=progress2,stats1 "$@" \
+    "austigon@$host:/srv/share/music/" "$ipod/Music/" || return
+  sync && echo "Done. Eject: udisksctl unmount -b ${$(findmnt -no SOURCE "$ipod")} (then Database > Update Now on the iPod)"
+}
+
 # ---------------------------------------------------------------------------
 # Optional plugins (loaded only if installed)
 #   sudo dnf install zsh-autosuggestions zsh-syntax-highlighting fzf zoxide

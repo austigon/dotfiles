@@ -133,6 +133,9 @@ The tool lives on the server, not on this laptop: `~/docker/music-dl/` (`Dockerf
 
 To install it on a server, copy `server/install-music-dl.sh` there and run it as the user who owns the music (`--check` first to preview). It needs Docker with the Compose plugin, finds the music folder from the Navidrome container (or takes `--music-dir`), and adds a `music` command on the server. The `music` function in `zshrc` has this server's addresses hardcoded, so change them if the tool moves to another one.
 
+### iPod sync (`ipodsync` function)
+The iPod (4th gen, flash-modded, FAT32) runs Rockbox, which plays Opus/FLAC straight from folders, so no iTunes-style database tool (libgpod, gtkpod, Rhythmbox) is needed. `ipodsync` finds the mounted iPod under `/run/media/$USER` by its `.rockbox` folder and rsyncs `homeserver:/srv/share/music/` into `/Music` on it over SSH (LAN, then Tailscale, same addresses as `music`). It only adds or updates files; extra arguments go to rsync, e.g. `ipodsync -n` for a dry run or `ipodsync --delete` to mirror the server. `--modify-window=1` handles FAT's 2-second timestamps. Afterwards, eject and run **Settings → General Settings → Database → Update Now** on the iPod (or turn on Auto Update there). Older music loaded by iTunes stays in `iPod_Control/Music`.
+
 ### Desktop apps
 | App | Source |
 |---|---|
