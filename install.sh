@@ -115,6 +115,13 @@ sudo systemctl enable --now keyd
 sudo keyd reload || true
 
 # ---------------------------------------------------------------------------
+step "Disabling the built-in touchscreen (phantom touches with the lid closed)"
+# Only matches the eGalax panel (0eef:c301), so it does nothing on other hardware.
+sudo install -m 644 "$DOT/99-disable-touchscreen.rules" /etc/udev/rules.d/99-disable-touchscreen.rules
+sudo udevadm control --reload
+sudo udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor=0eef
+
+# ---------------------------------------------------------------------------
 step "Docker: socket activation + docker group"
 sudo systemctl enable --now docker.socket
 if ! id -nG "$USER" | grep -qw docker; then

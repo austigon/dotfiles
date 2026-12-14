@@ -1,0 +1,3 @@
+# Turn off the built-in eGalax touchscreen (Panasonic CF-FV1). With the lid closed
+# it registers phantom touches. The kernel ignores a USB device with authorized=0.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0eef", ATTR{idProduct}=="c301", ATTR{authorized}="0"

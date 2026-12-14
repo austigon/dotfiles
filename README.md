@@ -15,7 +15,8 @@ setup_info/
     ├── gitconfig        -> ~/.gitconfig
     ├── cheat_sheet      -> ~/.cheat_sheet   (shown by the `cheat` alias)
     ├── alacritty.toml   -> ~/.config/alacritty/alacritty.toml
-    └── keyd-default.conf  -> /etc/keyd/default.conf
+    ├── keyd-default.conf  -> /etc/keyd/default.conf
+    └── 99-disable-touchscreen.rules  -> /etc/udev/rules.d/99-disable-touchscreen.rules
 ```
 
 ## Usage
@@ -100,6 +101,19 @@ The full set of keybindings, aliases, and functions is in `dotfiles/cheat_sheet`
 | `keyd` | **Caps Lock: tap = Esc, hold = Ctrl** (`/etc/keyd/default.conf`) |
 | `intel-media-driver`, `libva-utils` | hardware video decoding |
 | ffmpeg (swapped from `ffmpeg-free`) + `multimedia` group | full codec support |
+
+### Touchscreen disabled (udev rule)
+The built-in eGalax touchscreen (USB `0eef:c301`) registers phantom touches when the lid is closed, which showed up as random input while docked. `/etc/udev/rules.d/99-disable-touchscreen.rules` sets `authorized=0` on it, so the kernel ignores it entirely. The touchpad and other USB devices aren't affected.
+
+To turn it back on:
+
+```sh
+sudo rm /etc/udev/rules.d/99-disable-touchscreen.rules
+sudo udevadm control --reload
+# then reboot
+```
+
+Also remove its step from `install.sh`, or the next run puts it back. To see which device an input comes from, run `sudo libinput debug-events`. keyd hides which keyboard a key came from, so stop it first when checking keyboards.
 
 ### Development
 | Tool | Installed via | Notes |

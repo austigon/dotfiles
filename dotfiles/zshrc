@@ -312,6 +312,7 @@ dotsync() {
     cheat_sheet       ~/.cheat_sheet
     alacritty.toml    ~/.config/alacritty/alacritty.toml
     keyd-default.conf /etc/keyd/default.conf
+    99-disable-touchscreen.rules /etc/udev/rules.d/99-disable-touchscreen.rules
   )
   for name src in ${(kv)map}; do
     if [[ -r $src ]]; then command cp -pf -- "$src" "$repo/dotfiles/$name"
