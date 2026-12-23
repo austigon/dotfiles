@@ -1,0 +1,9 @@
+# Undo libinput 1.33's circular-scroll quirk for the Let's Note CF-FV1 touchpad,
+# which removes two-finger scrolling. Same match as the stock rule in
+# /usr/share/libinput/50-system-panasonic.quirks; local overrides win.
+[Let's Note CF-FV1: keep two-finger scrolling]
+MatchBus=i2c
+MatchVendor=0x06CB
+MatchProduct=0xCE53
+MatchDMIModalias=dmi:*svnPanasonicCorporation*:pnCFFV1*
+ModelCircularTouchpad=0

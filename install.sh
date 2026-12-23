@@ -55,8 +55,9 @@ PKGS=(
   vim-enhanced wl-clipboard xclip tmux alacritty
   # system tools
   btop htop powertop keyd unzip p7zip p7zip-plugins unrar
+  android-tools   # adb, fastboot
   # dev
-  git gcc gcc-c++ cmake sqlite python3 uv
+  git gh gcc gcc-c++ cmake sqlite python3 uv
   moby-engine docker-buildx
   # docs: markdown -> PDF (`pdf` function in zshrc)
   pandoc texlive-scheme-medium texlive-fvextra
@@ -86,6 +87,12 @@ step "Claude Code"
 if [[ ! -e "$HOME/.local/bin/claude" ]]; then
   curl -fsSL https://claude.ai/install.sh | bash
 fi
+# Plugins (user scope). Skipped when already installed.
+for plugin in frontend-design@claude-plugins-official; do
+  if ! "$HOME/.local/bin/claude" plugin list 2>/dev/null | grep -q "${plugin%%@*}"; then
+    "$HOME/.local/bin/claude" plugin install "$plugin" || echo "  couldn't install $plugin; run: claude plugin install $plugin"
+  fi
+done
 
 # ---------------------------------------------------------------------------
 step "Restoring dotfiles (existing files are backed up as *.pre-setup)"
@@ -120,6 +127,12 @@ step "Disabling the built-in touchscreen (phantom touches with the lid closed)"
 sudo install -m 644 "$DOT/99-disable-touchscreen.rules" /etc/udev/rules.d/99-disable-touchscreen.rules
 sudo udevadm control --reload
 sudo udevadm trigger --action=add --subsystem-match=usb --attr-match=idVendor=0eef
+
+step "Keeping two-finger scrolling on the CF-FV1 touchpad (libinput quirk override)"
+# libinput 1.33+ switches this round touchpad to circular scrolling only.
+# Only matches the CF-FV1 (06CB:CE53), so it does nothing on other hardware.
+sudo mkdir -p /etc/libinput
+sudo install -m 644 "$DOT/libinput-local-overrides.quirks" /etc/libinput/local-overrides.quirks
 
 # ---------------------------------------------------------------------------
 step "Docker: socket activation + docker group"

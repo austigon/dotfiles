@@ -16,7 +16,8 @@ setup_info/
     ├── cheat_sheet      -> ~/.cheat_sheet   (shown by the `cheat` alias)
     ├── alacritty.toml   -> ~/.config/alacritty/alacritty.toml
     ├── keyd-default.conf  -> /etc/keyd/default.conf
-    └── 99-disable-touchscreen.rules  -> /etc/udev/rules.d/99-disable-touchscreen.rules
+    ├── 99-disable-touchscreen.rules  -> /etc/udev/rules.d/99-disable-touchscreen.rules
+    └── libinput-local-overrides.quirks  -> /etc/libinput/local-overrides.quirks
 ```
 
 ## Usage
@@ -101,6 +102,7 @@ The full set of keybindings, aliases, and functions is in `dotfiles/cheat_sheet`
 | `keyd` | **Caps Lock: tap = Esc, hold = Ctrl** (`/etc/keyd/default.conf`) |
 | `intel-media-driver`, `libva-utils` | hardware video decoding |
 | ffmpeg (swapped from `ffmpeg-free`) + `multimedia` group | full codec support |
+| `android-tools` | `adb` and `fastboot` for poking at Android-based devices (phones, Light Phone 2) |
 
 ### Touchscreen disabled (udev rule)
 The built-in eGalax touchscreen (USB `0eef:c301`) registers phantom touches when the lid is closed, which showed up as random input while docked. `/etc/udev/rules.d/99-disable-touchscreen.rules` sets `authorized=0` on it, so the kernel ignores it entirely. The touchpad and other USB devices aren't affected.
@@ -115,6 +117,11 @@ sudo udevadm control --reload
 
 Also remove its step from `install.sh`, or the next run puts it back. To see which device an input comes from, run `sudo libinput debug-events`. keyd hides which keyboard a key came from, so stop it first when checking keyboards.
 
+### Two-finger scrolling on the touchpad (libinput quirk)
+libinput 1.33 (Dec 2026 update) added a quirk for the Let's Note CF-FV1's round touchpad (`06CB:CE53`) that switches it to *circular* scrolling (trace around the edge) and removes two-finger scrolling, so GNOME's two-finger setting stops doing anything. `/etc/libinput/local-overrides.quirks` sets `ModelCircularTouchpad=0` for the same device to undo it. Log out and back in after changing it.
+
+Check it with `sudo libinput list-devices | grep -A25 SYNA0103`: `Scroll methods:` should list `*two-finger`. To get circular scrolling back, delete the file (and its step in `install.sh`).
+
 ### Development
 | Tool | Installed via | Notes |
 |---|---|---|
@@ -123,8 +130,9 @@ Also remove its step from `install.sh`, or the next run puts it back. To see whi
 | `python3`, `uv` | dnf | |
 | `sqlite` | dnf | |
 | Docker (`moby-engine`, `docker-buildx`) | dnf | `docker.socket` is enabled, so the daemon starts when first used. Your user is in the `docker` group |
-| Claude Code | official installer → `~/.local/bin/claude` | |
+| Claude Code | official installer → `~/.local/bin/claude` | Plugins: `frontend-design` (from the built-in `claude-plugins-official` marketplace; design guidance for web UI), installed with `claude plugin install frontend-design@claude-plugins-official` |
 | `git` | dnf | `gitconfig`: name `austigon`, email `austigon@pdx.edu` |
+| `gh` (GitHub CLI) | dnf | Run `gh auth login` once (GitHub.com, SSH, log in with a web browser). Used to create repos and check Actions runs |
 
 ### Documents (Markdown → PDF)
 | Package | Notes |
@@ -167,6 +175,8 @@ Afterwards, eject and run **Settings → General Settings → Database → Updat
 | VSCodium | Flatpak `com.vscodium.codium` |
 | Pinta (image editor) | Flatpak `com.github.PintaProject.Pinta` |
 | Remmina (remote desktop) | Flatpak `org.remmina.Remmina` |
+| Epic Games Launcher (Fortnite) | AppImage, manual (see Manual steps) |
+| T3 Code | AppImage, manual (see Manual steps) |
 
 ---
 
@@ -180,7 +190,15 @@ Afterwards, eject and run **Settings → General Settings → Database → Updat
    - User Themes (`user-theme@gnome-shell-extensions.gcampax.github.com`)
 
    Shell theme zips are in `~/.themes`: `Solarized-Dark-Cyan-GS-3.36_2.1.7.zip` and `Transparent-shell-theme-4.8.zip`. The system uses the dark color scheme (`prefer-dark`).
-2. **Log out and back in** so the zsh shell and docker group take effect.
+2. **GitHub CLI login.** Run `gh auth login` in a real terminal: GitHub.com, SSH protocol, "Login with a web browser".
+3. **Tailscale.** Installed from Tailscale's own dnf repo (`tailscale-stable`), not by `install.sh`: `sudo dnf config-manager addrepo --from-repofile=https://pkgs.tailscale.com/stable/fedora/tailscale.repo && sudo dnf install -y tailscale && sudo systemctl enable --now tailscaled && sudo tailscale up`. Then run `sudo tailscale set --operator=$USER` once, so `tailscale serve` (private HTTPS on the tailnet, used to test sites on the phone) works without sudo.
+4. **Log out and back in** so the zsh shell and docker group take effect.
+5. **Epic Games Launcher + Fortnite (EAC Linux v2).** Epic's anti-cheat needs Secure Boot with distro-signed keys, TPM 2.0, IOMMU, kernel lockdown and the BPF LSM. Check Epic's current guide first: https://www.easy.ac/support/articles#linux-setup
+   - **Secure Boot (Panasonic CF-FV1 firmware).** The factory db lacked the Microsoft UEFI CA 2023 that signs Fedora's shim, so the BIOS showed "Invalid signature detected". Fix, with Secure Boot **off**: download Microsoft's signed `DBUpdate3P2023.bin` (https://github.com/microsoft/secureboot_objects, `PostSignedObjects/Optional/DB/`, sha256 `7a8fdc1e88638f4299221ca559e4e11c9d960a5b3ae47c92ca4fb11df96fd3ae`), then append it with efitools: `chattr -i` the `db-*` efivar, `efi-updatevar -a -f DBUpdate3P2023.bin db`, `chattr +i` again. **`-a` is required** (without it the db is replaced). Reboot, check that `mokutil --db --short` shows 3 entries, then enable Secure Boot in the BIOS. Never clear the keys or enrol a MOK.
+   - **Kernel arguments** (all kernels): `sudo grubby --update-kernel=ALL --args="lockdown=integrity iommu.passthrough=0 intel_iommu=on sysctl.kernel.kexec_load_disabled=1"`. Note: lockdown blocks hibernation and unsigned kernel modules (avoid akmod/DKMS drivers).
+   - **Launcher.** Download the AppImage from https://launcher.epicgames.com/ (Fedora uses the AppImage, not the .deb). Put it in `~/Applications/`, extract `usr/share/applications/epic-games-launcher.desktop` and the `usr/share/icons/hicolor/*` PNGs with `./EpicGamesLauncher-x86_64.AppImage --appimage-extract '<path>'`. Copy the icons to `~/.local/share/icons/hicolor/`, and copy the .desktop file to `~/.local/share/applications/` with `Exec=` changed to the AppImage's full path plus ` %u`. Then run `update-desktop-database ~/.local/share/applications` (this registers the `com.epicgames.launcher://` link handler).
+
+6. **T3 Code (AppImage).** Download `T3-Code-x86_64.AppImage` into `~/Applications/` and run `chmod +x` on it. To add it to the app launcher, run `--appimage-extract t3code.desktop` and `--appimage-extract 'usr/share/icons/*'` in a temp folder. Copy `usr/share/icons/hicolor/512x512/apps/t3code.png` to `~/.local/share/icons/hicolor/512x512/apps/`. Copy `t3code.desktop` to `~/.local/share/applications/` with `Exec=` set to the AppImage's full path plus ` %U`. Then run `update-desktop-database ~/.local/share/applications`, which also registers the `t3code://` link handler.
 
 ## Notes
 - **Hostname** is set to `fedora` (`hostnamectl set-hostname fedora`). With no static hostname, Fedora uses a random one like `fa9d125cb961`, and that shows up in the prompt (`%n@%m`).
