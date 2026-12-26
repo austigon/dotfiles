@@ -201,6 +201,6 @@ Afterwards, eject and run **Settings → General Settings → Database → Updat
 6. **T3 Code (AppImage).** Download `T3-Code-x86_64.AppImage` into `~/Applications/` and run `chmod +x` on it. To add it to the app launcher, run `--appimage-extract t3code.desktop` and `--appimage-extract 'usr/share/icons/*'` in a temp folder. Copy `usr/share/icons/hicolor/512x512/apps/t3code.png` to `~/.local/share/icons/hicolor/512x512/apps/`. Copy `t3code.desktop` to `~/.local/share/applications/` with `Exec=` set to the AppImage's full path plus ` %U`. Then run `update-desktop-database ~/.local/share/applications`, which also registers the `t3code://` link handler.
 
 ## Notes
-- **Hostname** is set to `fedora` (`hostnamectl set-hostname fedora`). With no static hostname, Fedora uses a random one like `fa9d125cb961`, and that shows up in the prompt (`%n@%m`).
+- **Hostname** is set to `letsnote` (`sudo hostnamectl set-hostname letsnote`). With no static hostname, the name defaults to `fedora`, and NetworkManager can replace it with one sent by the network over DHCP (e.g. `fa9d125cb961`), which then shows up in the prompt (`%n@%m`).
 - `~/.zshrc.local` is loaded if it exists. Put settings that only apply to one machine there.
 - On a new machine, the script doesn't touch `~/.vim/undo` history, `~/.histfile`, or anything in `~/Documents`.

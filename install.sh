@@ -22,8 +22,8 @@ sudo -v   # ask for the password once, up front
 
 # ---------------------------------------------------------------------------
 step "Setting hostname"
-# Without a static hostname Fedora shows a random one (e.g. fa9d125cb961) in the prompt.
-[ "$(hostnamectl --static)" = "fedora" ] || sudo hostnamectl set-hostname fedora
+# Without a static hostname, the network's DHCP server can set one (e.g. fa9d125cb961).
+[ "$(hostnamectl --static)" = "letsnote" ] || sudo hostnamectl set-hostname letsnote
 
 # ---------------------------------------------------------------------------
 step "Updating the system"
