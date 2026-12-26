@@ -130,7 +130,7 @@ Check it with `sudo libinput list-devices | grep -A25 SYNA0103`: `Scroll methods
 | `python3`, `uv` | dnf | |
 | `sqlite` | dnf | |
 | Docker (`moby-engine`, `docker-buildx`) | dnf | `docker.socket` is enabled, so the daemon starts when first used. Your user is in the `docker` group |
-| Claude Code | official installer → `~/.local/bin/claude` | Plugins: `frontend-design` (from the built-in `claude-plugins-official` marketplace; design guidance for web UI), installed with `claude plugin install frontend-design@claude-plugins-official` |
+| Claude Code | official installer → `~/.local/bin/claude` | Plugins: `frontend-design` (from the built-in `claude-plugins-official` marketplace; design guidance for web UI), installed with `claude plugin install frontend-design@claude-plugins-official`. Settings (set by hand in `~/.claude/settings.json`): `permissions.defaultMode` is `auto`, and the 15 unused `anthropic-skills:*` skills synced from the Claude account are `off` under `skillOverrides` (manage with `/skills`) |
 | `git` | dnf | `gitconfig`: name `austigon`, email `austigon@pdx.edu` |
 | `gh` (GitHub CLI) | dnf | Run `gh auth login` once (GitHub.com, SSH, log in with a web browser). Used to create repos and check Actions runs |
 
